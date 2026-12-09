@@ -1,40 +1,107 @@
-// TF Tournaments service worker: faster starts by caching the app shell and Firebase libraries.
-const V="tf-v4";
-const SHELL=["./","index.html","firebase-config.js","manifest.json","icon-192.png","icon-512.png"];
-self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()))});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-const put=(req,res)=>{if(res&&(res.ok||res.type==="opaque"))caches.open(V).then(c=>c.put(req,res.clone())).catch(()=>{});return res};
-self.addEventListener("fetch",e=>{
- const r=e.request;if(r.method!=="GET")return;
- const u=new URL(r.url);
- // Firebase libraries and font files never change for a given URL: cache first.
- if((u.hostname==="www.gstatic.com"&&u.pathname.startsWith("/firebasejs/"))||u.hostname==="fonts.gstatic.com"){
-  e.respondWith(caches.match(r).then(h=>h||fetch(r).then(x=>put(r,x))));return;
- }
- // Font stylesheet: show cached, refresh in the background.
- if(u.hostname==="fonts.googleapis.com"){
-  e.respondWith(caches.match(r).then(h=>{const n=fetch(r).then(x=>put(r,x)).catch(()=>h);return h||n}));return;
- }
- // Our own pages and files: try the network briefly so updates show up, else use the saved copy.
- if(u.origin===location.origin){
-  e.respondWith(new Promise(res=>{
-   let done=false;const t=setTimeout(()=>{caches.match(r).then(h=>{if(h&&!done){done=true;res(h)}})},2500);
-   fetch(r).then(x=>{clearTimeout(t);put(r,x);if(!done){done=true;res(x)}}).catch(()=>caches.match(r).then(h=>{clearTimeout(t);if(!done){done=true;res(h||Response.error())}}));
-  // Shows push notifications sent from Firebase (works with the app close self.addEventListener("push", e=>{
+/* TF Tournaments service worker. Network-first for app files so deployments update. */
+const CACHE_NAME = "tf-v5";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./firebase-config.js",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png"
+];
 
-let d={};try{d=e.data?e.data.json():{}}catch(x){try{d={notification:{body: const n=d.notification||},x=d.data||;
-
-const title=n.title||x.title||"TF Tournaments", body=n.body||x.body||"You ha e.waitUntil(self.registration.showNotification(title, {
-
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(APP_SHELL).catch(() => undefined))
+      .then(() => self.skipWaiting())
+  );
 });
 
-body,icon:"icon-192.png", badge:"icon-192.png", tag:x.tag||"tf-push",renc vibrate:[200,100,200],data:{url:x.url||"./"}
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
 
-self.addEventListener("notificationclick",e=>{
+async function cacheResponse(request, response) {
+  if (response && (response.ok || response.type === "opaque")) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone()).catch(() => undefined);
+  }
+  return response;
+}
 
-e.notification.close();
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
 
-const url=new URL((e.notification.data&&e.notification.data.url)||"./",self e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:tru for(const c of cs){if("focus" in c){c.navigate&&c.navigate(url).catch(()== return self.clients.openWindow
-  }));
- }
+  const url = new URL(request.url);
+  const isFirebaseLibrary = url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");
+  const isGoogleFont = url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com";
+
+  // Stable versioned Firebase libraries and font assets: cache-first, then network.
+  if (isFirebaseLibrary || isGoogleFont) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      return cacheResponse(request, response);
+    })());
+    return;
+  }
+
+  // App-origin files: network-first so new HTML/config/scripts are not stuck behind an old cache.
+  if (url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        return await cacheResponse(request, response);
+      } catch (error) {
+        const cached = await caches.match(request);
+        return cached || Response.error();
+      }
+    })());
+  }
+});
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {
+    payload = { notification: { body: event.data ? event.data.text() : "" } };
+  }
+
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || payload.title || "TF Tournaments";
+  const options = {
+    body: notification.body || data.body || payload.body || "You have a new tournament update.",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: data.tag || "tf-push",
+    vibrate: [200, 100, 200],
+    data: { url: data.url || "./" }
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const targetUrl = new URL((event.notification.data && event.notification.data.url) || "./", self.location.origin).href;
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) {
+        if ("navigate" in client) await client.navigate(targetUrl).catch(() => undefined);
+        return client.focus();
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    return undefined;
+  })());
 });
