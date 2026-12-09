@@ -21,4 +21,4 @@ export const CONTACT = {
 
 // Add the Web Push certificate key from Firebase Console > Project settings > Cloud Messaging.
 // Keep empty until a real key is configured; "your-key-here" is not a valid VAPID key.
-export const VAPID_KEY = "";
+export const VAPID_KEY = "BD2KhiH2OIQL7UFy36GcEanRMI91Y7L-LuSwr9vFLfOVfikra01xWXrY3fUoagyeHq3Nfs0FqJPJnyYlXKLKht0";
