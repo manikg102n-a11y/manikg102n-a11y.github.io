@@ -15,4 +15,6 @@ export const CONTACT = {
   email: "tftournaments009@gmail.com",
   whatsapp: "https://whatsapp.com/channel/0029Vb9DicKJENy6mRfAH73T",
   instagram: "TF_TOURNAMENTS"
+    
+  export const VAPID_KEY = "your-key-here";
 };
