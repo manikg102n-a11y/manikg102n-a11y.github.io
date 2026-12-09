@@ -630,6 +630,30 @@ let LB=[],lbView="t",NEWS=[],newsAll=false,newsImg="";
 const money=n=>"₹"+(Number(n)||0).toLocaleString("en-IN");
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const VAPID=(CFG&&CFG.VAPID_KEY)||"",MSG_URL="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+const pushSupported=()=>"Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
+const pushWanted=()=>lsGet("tf_push","0")==="1";
+async function pushEnable(){
+ if(!pushSupported())throw new Error("This phone or browser does not support push notifications.");
+ if(!VAPID)throw new Error("Push is not set up yet. Admin: add VAPID_KEY to firebase-config.js.");
+ const p=await Notification.requestPermission();
+ if(p!=="granted")throw new Error("Permission was not granted. Allow notifications in your phone’s app settings.");
+ await pushSync(true);lsSet("tf_push","1");
+}
+async function pushSync(force){
+ const u=auth.currentUser;if(!u||!pushSupported()||!VAPID||Notification.permission!=="granted")return;
+ const reg=await navigator.serviceWorker.ready,{getMessaging,getToken}=await import(MSG_URL);
+ const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:reg});
+ if(!token)throw new Error("Could not get a push token. Try again.");
+ if(force||lsGet("tf_push_tok","")!==token){await setDoc(doc(db,"pushTokens",u.uid),{token,on:true,at:Date.now()});lsSet("tf_push_tok",token)}
+}
+async function pushDisable(){
+ lsSet("tf_push","0");
+ try{const {getMessaging,deleteToken}=await import(MSG_URL);await deleteToken(getMessaging(app))}catch(e){}
+ try{const u=auth.currentUser;if(u)await setDoc(doc(db,"pushTokens",u.uid),{token:"",on:false,at:Date.now()})}catch(e){}
+ lsSet("tf_push_tok","");
+}
+
 let LANG=lsGet("tf_lang","en")==="hi"?"hi":"en";
 const I18N={
  en:{navTournaments:"Tournaments",navLb:"Leaderboard",navNews:"News",newsH:"News & announcements",newsSub:"Latest updates on tournaments, series and free events.",navHow:"How it works",navRules:"Rules",navFaq:"FAQ",navSupport:"Support",navProfile:"Profile",
@@ -1459,29 +1483,6 @@ $("ls").onclick=async()=>{
 $("navOut").onclick=async e=>{e.preventDefault();await signOut(auth);location.hash="top"};
 
 // Player settings: sign-out, notification permission, support and suggestions.
-const VAPID=CFG.VAPID_KEY||"",MSG_URL="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
-const pushSupported=()=>"Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
-const pushWanted=()=>lsGet("tf_push","0")==="1";
-async function pushEnable(){
- if(!pushSupported())throw new Error("This phone or browser does not support push notifications.");
- if(!VAPID)throw new Error("Push is not set up yet. Admin: add VAPID_KEY to firebase-config.js.");
- const p=await Notification.requestPermission();
- if(p!=="granted")throw new Error("Permission was not granted. Allow notifications in your phone’s app settings.");
- await pushSync(true);lsSet("tf_push","1");
-}
-async function pushSync(force){
- const u=auth.currentUser;if(!u||!pushSupported()||!VAPID||Notification.permission!=="granted")return;
- const reg=await navigator.serviceWorker.ready,{getMessaging,getToken}=await import(MSG_URL);
- const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:reg});
- if(!token)throw new Error("Could not get a push token. Try again.");
- if(force||lsGet("tf_push_tok","")!==token){await setDoc(doc(db,"pushTokens",u.uid),{token,on:true,at:Date.now()});lsSet("tf_push_tok",token)}
-}
-async function pushDisable(){
- lsSet("tf_push","0");
- try{const {getMessaging,deleteToken}=await import(MSG_URL);await deleteToken(getMessaging(app))}catch(e){}
- try{const u=auth.currentUser;if(u)await setDoc(doc(db,"pushTokens",u.uid),{token:"",on:false,at:Date.now()})}catch(e){}
- lsSet("tf_push_tok","");
-}
 const settingsDlg=$("settingsDlg"),settingsBody=$("settingsBody");
 function renderSettings(message=""){
  const perm=("Notification" in window)?Notification.permission:"unsupported",on=perm==="granted"&&pushWanted();
