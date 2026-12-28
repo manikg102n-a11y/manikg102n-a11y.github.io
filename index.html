@@ -407,6 +407,25 @@ header{top:var(--dlh,0px)!important}
 .dlbox .acts{display:grid;gap:8px;margin-top:6px}
 @keyframes dlIn{from{opacity:0}to{opacity:1}}
 @media(min-width:600px){.dlpop{align-items:center}}
+
+/* Slot colours: 8 repeating */
+.slots i:nth-child(8n+1),.tiles .tile:nth-child(8n+1){--c:#e11d48}
+.slots i:nth-child(8n+2),.tiles .tile:nth-child(8n+2){--c:#f97316}
+.slots i:nth-child(8n+3),.tiles .tile:nth-child(8n+3){--c:#eab308}
+.slots i:nth-child(8n+4),.tiles .tile:nth-child(8n+4){--c:#22c55e}
+.slots i:nth-child(8n+5),.tiles .tile:nth-child(8n+5){--c:#06b6d4}
+.slots i:nth-child(8n+6),.tiles .tile:nth-child(8n+6){--c:#3b82f6}
+.slots i:nth-child(8n+7),.tiles .tile:nth-child(8n+7){--c:#8b5cf6}
+.slots i:nth-child(8n+8),.tiles .tile:nth-child(8n+8){--c:#ec4899}
+.slots i,.slots i.f,.slots i.me{border:2px solid var(--c);background:linear-gradient(to top,var(--c) var(--p,0%),var(--panel2) var(--p,0%)) border-box}
+.slots i.me{box-shadow:0 0 0 2px var(--ink)}
+.tiles .tile,.tiles .tile.part,.tiles .tile.sel{border:2px solid var(--c);background:linear-gradient(to top,color-mix(in srgb,var(--c) 45%,var(--panel2)) var(--p,0%),var(--panel2) var(--p,0%)) border-box}
+.tiles .tile.full{opacity:.55}
+/* Tap ripple */
+.tap-fx{position:fixed;left:0;top:0;margin:0;overflow:hidden;pointer-events:none;z-index:2147483647}
+.tap-fx::before,.tap-fx::after{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--d);height:var(--d);margin:calc(var(--d) / -2);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.65),color-mix(in srgb,var(--gold) 45%,transparent) 45%,transparent 70%);animation:tapWave .6s ease-out forwards}
+.tap-fx::after{background:none;border:2px solid var(--gold);animation-delay:.08s;opacity:0}
+@keyframes tapWave{from{transform:scale(0);opacity:1}to{transform:scale(1);opacity:0}}
 </style>
 </head>
 <body>
@@ -1060,7 +1079,7 @@ function showGuide(){onbStep=0;onbRender();if(!$("onbDlg").open)$("onbDlg").show
 function card(t){
  const per=seatsOf(t),total=t.slots*per,n=taken(t.id),left=total-n,ended=t.start<=Date.now(),my=myList(t.id).map(x=>x.s).filter(x=>x>=0);let b="";
  for(let i=0;i<t.slots;i++){const k=slotJoins(t.id,i).length,pct=Math.round(k/per*100);
-  b+=`<i class="${my.includes(i)?"me":""}" style="${k&&!my.includes(i)?`background:linear-gradient(to top,var(--flame) ${pct}%,var(--panel2) ${pct}%);border-color:var(--flame)`:""}"></i>`}
+  b+=`<i class="${my.includes(i)?"me":""}" style="--p:${pct}%"></i>`}
  const po=payouts(t),medals=["🥇","🥈","🥉"],isFav=FAV.has(t.mode);
  const prizeHtml=po?`<div class="prize-chips" aria-label="Top payouts">${po.map((a,i)=>a?`<span><i>${medals[i]}</i>₹${esc(a)}</span>`:"").join("")}</div>`
   :`<div class="prize-distribution"><b>Prize pool &amp; distribution</b><div>${esc(prizeText(t))}</div></div>`;
@@ -1257,7 +1276,7 @@ function slotInfo(c){
 function pick(c){
  const t=c.t,per=seatsOf(t),sv=savedInfo(),quick=!c.paid&&!!(sv.ign&&sv.uid&&sv.phone);let tiles="";
  for(let i=0;i<t.slots;i++){const k=slotJoins(t.id,i).length,free=per-k;
-  tiles+=`<button type="button" class="tile ${free<=0?"full":k?"part":""} ${c.slot===i?"sel":""}" data-s="${i}" ${free<=0?"disabled":""}><b>${slotTag(t,i)}</b><span>${per===1?(free?"open":"taken"):free+"/"+per+" free"}</span></button>`}
+  tiles+=`<button type="button" class="tile ${free<=0?"full":k?"part":""} ${c.slot===i?"sel":""}" data-s="${i}" style="--p:${Math.round(k/per*100)}%" ${free<=0?"disabled":""}><b>${slotTag(t,i)}</b><span>${per===1?(free?"open":"taken"):free+"/"+per+" free"}</span></button>`}
  body.innerHTML=`<h3>Pick your ${isBR(t)?"slot":"team"}</h3><div class="meta">${esc(t.name)} · ${MODES[t.mode]} · Entry ${feeTxt(t)}${isBR(t)?(per>1?"<br>Take an empty slot, or join an open seat in another team.":""):(per>1?"<br>Choose a team. Friends can join the same team.":"<br>Choose your side.")}</div>
  <div class="tiles">${tiles}</div><div class="meta" id="si">${slotInfo(c)}</div><p class="err" id="e">${esc(c.msg||"")}</p>
  ${quick?`<button class="btn ghost" id="qj" type="button" ${c.slot==null?"disabled":""}>⚡ ${esc(tr("quickJoin"))}</button>`:""}
@@ -1758,6 +1777,20 @@ function matchFromHash(){const m=/^#match-([\w-]{1,60})$/.exec(location.hash);if
 window.addEventListener("hashchange",matchFromHash);
 matchFromHash();
 if(!lsGet("tf_onb","")&&!pendingMatch)setTimeout(()=>{if(!document.querySelector("dialog[open]"))showGuide()},1500);
+</script>
+<script>
+// Tap ripple on buttons, tabs and slot tiles
+document.addEventListener("click",e=>{
+ const b=e.target.closest&&e.target.closest("button,.btn,.tile,summary,.bottom-tab");
+ if(!b||b.disabled||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const r=b.getBoundingClientRect(),fx=document.createElement("span"),host=b.closest("dialog")||document.body;
+ const x=e.detail?e.clientX-r.left:r.width/2,y=e.detail?e.clientY-r.top:r.height/2;
+ fx.className="tap-fx";fx.setAttribute("aria-hidden","true");
+ host.appendChild(fx);
+ const o=fx.getBoundingClientRect();
+ fx.style.cssText=`left:${r.left-o.left}px;top:${r.top-o.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(b).borderRadius};--x:${x}px;--y:${y}px;--d:${Math.max(r.width,r.height)*2.2}px`;
+ setTimeout(()=>fx.remove(),750);
+},true);
 </script>
 </body>
 </html>
