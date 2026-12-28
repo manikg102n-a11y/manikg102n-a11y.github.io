@@ -421,11 +421,44 @@ header{top:var(--dlh,0px)!important}
 .slots i.me{box-shadow:0 0 0 2px var(--ink)}
 .tiles .tile,.tiles .tile.part,.tiles .tile.sel{border:2px solid var(--c);background:linear-gradient(to top,color-mix(in srgb,var(--c) 45%,var(--panel2)) var(--p,0%),var(--panel2) var(--p,0%)) border-box}
 .tiles .tile.full{opacity:.55}
+/* Team slots: one main icon with a point per player */
+.slots .tm:nth-child(8n+1){--c:#e11d48}
+.slots .tm:nth-child(8n+2){--c:#f97316}
+.slots .tm:nth-child(8n+3){--c:#eab308}
+.slots .tm:nth-child(8n+4){--c:#22c55e}
+.slots .tm:nth-child(8n+5){--c:#06b6d4}
+.slots .tm:nth-child(8n+6){--c:#3b82f6}
+.slots .tm:nth-child(8n+7){--c:#8b5cf6}
+.slots .tm:nth-child(8n+8){--c:#ec4899}
+.slots{align-items:start}
+.tm{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tm b{width:100%;aspect-ratio:1;border:2px solid var(--c);border-radius:5px;background:linear-gradient(to top,var(--c) var(--p),var(--panel2) var(--p)) border-box}
+.tm.me b{box-shadow:0 0 0 2px var(--ink)}
+.tm u,.pts u{width:9px;height:9px;flex:none;border-radius:50%;border:2px solid var(--c)}
+.tm u.on,.pts u.on{background:var(--c)}
+.pts{display:flex;flex-direction:column;gap:3px;margin:4px 0}
+/* Payment window */
+.pk{border-radius:16px;padding:18px 16px 14px;text-align:center;color:#fff;background:linear-gradient(145deg,#141b33,#26356b)}
+.pk small{display:block;font-size:12px;color:#b9c4ea}
+.pk strong{display:block;font:400 42px "Russo One",sans-serif;color:#ffd27a}
+.pk-to{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px dashed #6776b5;text-align:left}
+.pk-to>div{min-width:0}.pk-to b{display:block}.pk-to code{font-size:13px;overflow-wrap:anywhere;color:#dbe2ff}
+.pk-copy{border:1px solid #8796d6;border-radius:8px;background:transparent;color:#fff;font:600 13px Barlow,sans-serif;padding:9px 10px;cursor:pointer}
+.pk-safe{margin:12px 0;padding:10px 12px;border-radius:10px;font-size:14px;border:1px solid var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.pk-steps{margin:0 0 14px;padding-left:22px;font-size:14px;color:var(--mute)}.pk-steps li{margin-bottom:4px}.pk-steps li::marker{color:var(--ok);font-weight:700}
+#payerupi{font-size:18px;padding:14px;border-radius:10px}
+.pk-acts .btn{min-height:50px}.pk-acts #joinpay{flex:1}
 /* Tap ripple */
 .tap-fx{position:fixed;left:0;top:0;margin:0;overflow:hidden;pointer-events:none;z-index:2147483647}
 .tap-fx::before,.tap-fx::after{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--d);height:var(--d);margin:calc(var(--d) / -2);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.65),color-mix(in srgb,var(--gold) 45%,transparent) 45%,transparent 70%);animation:tapWave .6s ease-out forwards}
 .tap-fx::after{background:none;border:2px solid var(--gold);animation-delay:.08s;opacity:0}
 @keyframes tapWave{from{transform:scale(0);opacity:1}to{transform:scale(1);opacity:0}}
+/* Frosted glass */
+.bottom-nav,.bottom-nav.four{background:linear-gradient(160deg,color-mix(in srgb,var(--panel) 62%,transparent),color-mix(in srgb,var(--panel) 38%,transparent));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:0 12px 36px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.bottom-tab.active{background:color-mix(in srgb,var(--flame) 85%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px color-mix(in srgb,var(--flame) 35%,transparent)}
+.bell,.mode,.fav,.join-help{background:color-mix(in srgb,var(--panel) 45%,transparent);-webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(0,0,0,.12)}
+.fav{border-radius:50%;width:34px;height:34px;padding:0}
+.mode[aria-pressed=true]{background:color-mix(in srgb,var(--flame) 22%,transparent)}
 </style>
 </head>
 <body>
@@ -1076,10 +1109,11 @@ function onbRender(){
 function showGuide(){onbStep=0;onbRender();if(!$("onbDlg").open)$("onbDlg").showModal()}
 
 
+const pts=(k,per)=>Array.from({length:per},(_,n)=>`<u class="${n<k?"on":""}"></u>`).join("");
 function card(t){
  const per=seatsOf(t),total=t.slots*per,n=taken(t.id),left=total-n,ended=t.start<=Date.now(),my=myList(t.id).map(x=>x.s).filter(x=>x>=0);let b="";
  for(let i=0;i<t.slots;i++){const k=slotJoins(t.id,i).length,pct=Math.round(k/per*100);
-  b+=`<i class="${my.includes(i)?"me":""}" style="--p:${pct}%"></i>`}
+  b+=per>1?`<span class="tm${my.includes(i)?" me":""}" title="${esc(slotName(t,i))}: ${k}/${per}"><b style="--p:${pct}%"></b>${pts(k,per)}</span>`:`<i class="${my.includes(i)?"me":""}" style="--p:${pct}%"></i>`}
  const po=payouts(t),medals=["🥇","🥈","🥉"],isFav=FAV.has(t.mode);
  const prizeHtml=po?`<div class="prize-chips" aria-label="Top payouts">${po.map((a,i)=>a?`<span><i>${medals[i]}</i>₹${esc(a)}</span>`:"").join("")}</div>`
   :`<div class="prize-distribution"><b>Prize pool &amp; distribution</b><div>${esc(prizeText(t))}</div></div>`;
@@ -1276,7 +1310,7 @@ function slotInfo(c){
 function pick(c){
  const t=c.t,per=seatsOf(t),sv=savedInfo(),quick=!c.paid&&!!(sv.ign&&sv.uid&&sv.phone);let tiles="";
  for(let i=0;i<t.slots;i++){const k=slotJoins(t.id,i).length,free=per-k;
-  tiles+=`<button type="button" class="tile ${free<=0?"full":k?"part":""} ${c.slot===i?"sel":""}" data-s="${i}" style="--p:${Math.round(k/per*100)}%" ${free<=0?"disabled":""}><b>${slotTag(t,i)}</b><span>${per===1?(free?"open":"taken"):free+"/"+per+" free"}</span></button>`}
+  tiles+=`<button type="button" class="tile ${free<=0?"full":k?"part":""} ${c.slot===i?"sel":""}" data-s="${i}" style="--p:${Math.round(k/per*100)}%" ${free<=0?"disabled":""}><b>${slotTag(t,i)}</b>${per>1?`<em class="pts">${pts(k,per)}</em>`:""}<span>${per===1?(free?"open":"taken"):free+"/"+per+" free"}</span></button>`}
  body.innerHTML=`<h3>Pick your ${isBR(t)?"slot":"team"}</h3><div class="meta">${esc(t.name)} · ${MODES[t.mode]} · Entry ${feeTxt(t)}${isBR(t)?(per>1?"<br>Take an empty slot, or join an open seat in another team.":""):(per>1?"<br>Choose a team. Friends can join the same team.":"<br>Choose your side.")}</div>
  <div class="tiles">${tiles}</div><div class="meta" id="si">${slotInfo(c)}</div><p class="err" id="e">${esc(c.msg||"")}</p>
  ${quick?`<button class="btn ghost" id="qj" type="button" ${c.slot==null?"disabled":""}>⚡ ${esc(tr("quickJoin"))}</button>`:""}
@@ -1331,14 +1365,14 @@ function pay(c){
  c.paymentOpened=false;
  c.payerUpi="";
  body.innerHTML=`<h3>Pay ₹${t.fee}</h3>
- <div class="pay">Pay <b>₹${t.fee}</b> to <b>TF TOURNAMENTS</b> using a UPI app. After paying, return to this page and enter the UPI ID you paid from. Your request will remain <b>Pending</b> until an admin checks the payment.</div>
- <label>Your UPI ID used for this payment<input id="payerupi" maxlength="100" autocomplete="off" placeholder="example@upi" inputmode="email" value=""></label>
- <p class="meta" style="margin:0">First tap <b>Open UPI app</b>. Complete the payment, return to this page, enter your UPI ID, then tap <b>Submit for verification</b>.</p>
- <p class="meta" style="margin:0">Your saved profile UPI ID is not used here. Enter the UPI ID used for this specific payment.</p>
+ <div class="pk"><small>Amount to pay</small><strong>₹${t.fee}</strong><span>${esc(t.name)}</span>
+  <div class="pk-to"><div><small>Paying to</small><b>${esc(PAYEE.name)}</b><code>${esc(PAYEE.upi)}</code></div><button class="pk-copy" id="cp" type="button">Copy payment ID</button></div></div>
+ <p class="pk-safe">🛡️ Check this name in your UPI app before paying. Never share your UPI PIN or OTP with anyone.</p>
+ <ol class="pk-steps"><li>Tap <b>Open UPI app</b> and pay ₹${t.fee}.</li><li>Come back and enter the UPI ID you paid from.</li><li>Submit. It stays <b>Pending</b> until an admin checks it.</li></ol>
+ <label>UPI ID you paid from<input id="payerupi" maxlength="100" autocomplete="off" placeholder="example@upi" inputmode="email"></label>
  <details><summary>${esc(tr("payHelpT"))}</summary><p class="meta" style="margin:8px 0 0">${esc(tr("payHelp"))}</p></details>
- <p class="err" id="e"></p>
- <div class="acts" style="justify-content:flex-start"><button class="btn ghost" id="cp" type="button">Copy payment ID</button></div>
- <div class="acts"><button class="btn ghost" id="b">Back</button><button class="btn" id="joinpay" type="button">Open UPI app</button></div>`;
+ <p class="err" id="e" role="alert"></p>
+ <div class="acts pk-acts"><button class="btn ghost" id="b" type="button">Back</button><button class="btn" id="joinpay" type="button">Open UPI app</button></div>`;
  $("b").onclick=()=>details(c);
  $("cp").onclick=()=>{try{navigator.clipboard.writeText(PAYEE.upi).then(()=>{$("cp").textContent="Copied"})}catch(e){}};
  $("joinpay").onclick=()=>{
